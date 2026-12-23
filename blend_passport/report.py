@@ -42,9 +42,9 @@ def _script(script):
     result = analyze(script.body)
     kinds = {b.kind for b in result.behaviors}
     alone = script.auto_run or script.freestyle
-    if kinds & SENSITIVE or {"dynamic", "encoded"} <= kinds:
+    if kinds & SENSITIVE or "dynamic" in kinds and kinds & {"encoded", "unknown"}:
         level = "high" if alone else "medium"
-    elif alone and (kinds or not result.readable):
+    elif "unknown" in kinds or alone and (kinds or not result.readable):
         level = "medium"
     else:
         level = "low"

@@ -48,11 +48,12 @@ RULES = {
 RULES = {kind: tuple(names.split()) for kind, names in RULES.items()}
 
 STRING_RULES = {
-    "startup": re.compile(r"start menu.*startup|currentversion\\+run|launchagents|crontab|"
+    "startup": re.compile(r"start menu.{0,200}startup|currentversion\\+run|launchagents|crontab|"
                         r"schtasks|\.config/autostart", re.I),
     "secrets": re.compile(r"login data|local state|cookies\.sqlite|logins\.json|key4\.db|"
                        r"wallet\.dat|metamask|id_rsa|\.aws[\\/]credentials|\.ssh[\\/]", re.I),
 }
+NOT_BASE64 = re.compile(r"[^A-Za-z0-9+/_-]+")
 URL = re.compile(r"https?://[^\s'\"<>()\\]+", re.I)
 BUILTINS = {"exec", "eval", "compile", "__import__", "getattr", "open", "chr", "bytes",
             "vars", "globals", "locals"}
@@ -104,6 +105,20 @@ DECODERS = {
     "binascii.unhexlify": binascii.unhexlify, "bytes.fromhex": bytes.fromhex,
     "zlib.decompress": _unzlib, "chr": chr,
 }
+
+
+def _unmasked(text):
+    """Base64 found in a text, also with junk characters in front of it.
+
+    Base64 works in groups of 4 characters, so 4 starting points cover junk of
+    any length. Most results are noise: look only for clear signs in them.
+    """
+    for run in NOT_BASE64.split(text):
+        run = run.replace("-", "+").replace("_", "/")
+        for start in range(4 if len(run) >= 12 else 0):
+            part = run[start:]
+            if len(part) % 4 != 1:
+                yield base64.b64decode(part + "=" * (-len(part) % 4))
 
 
 class _Reader(ast.NodeVisitor):
@@ -243,6 +258,13 @@ class _Reader(ast.NodeVisitor):
             if match:
                 self.note(kind, line, match[0])
 
+    def note_masked(self, text, line):
+        """Reports addresses and paths hidden in a constant, however it is decoded."""
+        for data in _unmasked(text.decode("latin-1") if type(text) is bytes else text):
+            if URL.search(data.decode("utf-8", "replace")):
+                self.note("encoded", line, "base64")
+            self.note_string(data, line)
+
     def note_hidden_code(self, code, line, must_be_code=False):
         if type(code) is bytes:
             code = code.decode("utf-8", "replace")
@@ -310,6 +332,7 @@ class _Reader(ast.NodeVisitor):
     def visit_Constant(self, node):
         if type(node.value) in (str, bytes):
             self.note_string(node.value, node.lineno)
+            self.note_masked(node.value, node.lineno)
 
     def visit_Name(self, node):
         value = self.value(node)
@@ -341,6 +364,8 @@ class _Reader(ast.NodeVisitor):
             self.note_hidden_code(value, node.lineno)
         elif isinstance(value, _Ref):
             self.note_ref(value, node.lineno)
+        if self._is_unknown(node, value, func):
+            self.note("unknown", node.lineno, func.replace("()", ""))
         if func in ("exec", "eval", "compile") and node.args:
             code = self.value(node.args[0])
             if type(code) in (str, bytes):
@@ -355,6 +380,20 @@ class _Reader(ast.NodeVisitor):
         elif func in OPENERS and self._opens_for_writing(node):
             self.note("files", node.lineno, "open")
         self.generic_visit(node)
+
+    def _is_unknown(self, node, value, func):
+        """True if the call runs or decodes something that we cannot work out."""
+        if not isinstance(func, _Ref) or not node.args and func in BUILTINS:
+            return False
+        if func in ("exec", "eval", "compile"):
+            code = self.value(node.args[0])
+            # `exec(compile(...))`: the inner call already answers.
+            return type(code) not in (str, bytes) and code != "compile()"
+        if func in ("__import__", "importlib.import_module"):
+            return value == func + "()"
+        if func == "getattr":
+            return value == "getattr()" and self.value(node.args[0]) in REFLECTIVE
+        return _matches(func, RULES["encoded"]) and type(value) not in (str, bytes)
 
     def _opens_for_writing(self, node):
         modes = node.args[1:2] + [k.value for k in node.keywords if k.arg == "mode"]

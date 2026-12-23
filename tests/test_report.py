@@ -29,6 +29,7 @@ class Levels(unittest.TestCase):
             "clean.blend": "none", "manual.blend": "low", "auto_hello.blend": "low",
             "rig_panel.blend": "low", "rigify_rig.blend": "low", "linked.blend": "low",
             "packed_library.blend": "low", "fake_downloader.blend": "high", "driver.blend": "high",
+            "campaign_rig_script.blend": "high", "campaign_loader.blend": "high",
         }
         self.assertEqual({name: passport_of(name).level for name in expected}, expected)
 
@@ -43,6 +44,13 @@ class Levels(unittest.TestCase):
 
     def test_unreadable_script_that_starts_alone_is_medium(self):
         self.assertEqual(level_of(texts=[Text("a", 'print "x"', auto_run=True)]), "medium")
+
+    def test_something_unknown_is_never_low(self):
+        self.assertEqual(level_of(texts=[Text("a", "exec(x)")]), "medium")
+
+    def test_unknown_code_that_starts_alone_weighs_like_encoded_code(self):
+        self.assertEqual(level_of(texts=[Text("a", "exec(x)", auto_run=True)]), "high")
+        self.assertEqual(passport_of("variant_numbers.blend").level, "high")
 
     def test_program_inside_is_high(self):
         self.assertEqual(level_of(programs=1), "high")
@@ -69,6 +77,11 @@ class Languages(unittest.TestCase):
             for part in parts:
                 with self.subTest(language=language, part=part):
                     self.assertIn(part, text)
+
+    def test_report_admits_what_it_could_not_work_out(self):
+        passport = passport_of("variant_numbers.blend")
+        self.assertIn("could not work out", render_text("a", passport, "en"))
+        self.assertIn("non riesco a ricostruire", render_text("a", passport, "it"))
 
     def test_nested_problem_is_fully_translated(self):
         passport = assess(Blend("5.3", problems=[Message("inner_problem", (Message("truncated"),))]))
