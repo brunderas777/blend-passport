@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blend-passport"
+description = "Tells you which code a .blend file contains, without opening Blender."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["zstandard>=0.22"]
+dynamic = ["version"]
+keywords = ["blender", "security", "malware", "static-analysis", "blend"]
+
+[project.scripts]
+blend-passport = "blend_passport.__main__:main"
+
+[tool.setuptools]
+packages = ["blend_passport"]
+
+[tool.setuptools.dynamic]
+version = { attr = "blend_passport.__version__" }
