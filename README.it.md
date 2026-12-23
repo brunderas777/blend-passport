@@ -47,7 +47,14 @@ il malware vero**.
 - È provato su campioni innocui e ricostruzioni, non ancora su malware reale.
 - Non cerca file costruiti per sfruttare errori di Blender stesso.
 - Non controlla gli add-on `.zip`, gli shader OSL e i file collegati.
-- I formati precedenti alla 5.3 sono provati solo con file costruiti a mano.
+- I formati vecchi sono provati su 149 file dimostrativi ufficiali di Blender,
+  salvati dalle versioni dalla 2.30 alla 5.2. Nessuno aveva uno script con
+  "Register" attivo: per i formati vecchi quella parte è provata solo con file
+  costruiti a mano.
+- Non sa leggere il codice che funziona solo in Python 2, usato prima di Blender
+  2.50. Lo dice e, se lo riconosce come codice, dà almeno attenzione media.
+- Blender 2.49 e precedenti potevano avviare script anche con gli "script link",
+  che non controlla: per quelle versioni non fidarti di "non parte da solo".
 
 Tieni disattivato "Auto Run Python Scripts" nelle preferenze di Blender,
 qualunque cosa dica il rapporto.
