@@ -131,15 +131,19 @@ class _Layout:
 
 def _split_blocks(data, layout, problems):
     blocks, offset = [], layout.start
-    while offset + layout.block.size <= len(data):
+    while True:
+        if data[offset:offset + 4] == b"ENDB":      # may be shorter than a block header
+            return blocks
+        if offset + layout.block.size > len(data):
+            break
         values = layout.block.unpack_from(data, offset)
         if layout.large:
             code, index, old, length, count = values
         else:
             code, length, old, index, count = values
         offset += layout.block.size
-        if code == b"ENDB":
-            return blocks
+        if layout.endian == ">" and code[:2] == b"\0\0":
+            code = code[2:] + code[:2]      # there, "TX\0\0" is written "\0\0TX"
         if not 0 <= length <= len(data) - offset:
             break
         blocks.append(Block(code, old, index, count, data[offset:offset + length]))
@@ -222,6 +226,9 @@ class _Schema:
 
     def integer(self, struct_name, data, *aliases):
         return self.layout.int_at(self.raw(struct_name, data, *aliases), 0)
+
+    def short(self, struct_name, data, *aliases):
+        return struct.unpack_from(self.layout.endian + "h", self.raw(struct_name, data, *aliases))[0]
 
     def id_name(self, struct_name, data):
         return _string(self.raw("ID", self.raw(struct_name, data, "id"), "name"))[2:]
@@ -337,6 +344,10 @@ def read_blend(data, zstd="auto", max_bytes=MAX_BYTES, depth=0):
             for item in _items(block, schema, "ChannelDriver"):
                 if schema.integer("ChannelDriver", item, "type") == DRIVER_TYPE_PYTHON:
                     blend.drivers.append(_string(schema.raw("ChannelDriver", item, "expression")))
+            # Before 2.50. Blender turns them into the drivers above, up to 4.5.
+            for item in _items(block, schema, "IpoDriver"):
+                if schema.short("IpoDriver", item, "type") == DRIVER_TYPE_PYTHON:
+                    blend.drivers.append(_string(schema.raw("IpoDriver", item, "name")))
             for item in _items(block, schema, "FreestyleModuleConfig"):
                 freestyle.add(schema.pointer("FreestyleModuleConfig", item, "script"))
         except _DAMAGE as error:

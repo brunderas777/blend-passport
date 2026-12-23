@@ -3,7 +3,8 @@
 
 They cover what the installed Blender can no longer write: 32-bit pointers,
 big endian, and files broken on purpose. Field names follow versions
-2.7x-2.8x (`*name` instead of `*filepath`).
+2.7x-2.8x (`*name` instead of `*filepath`). The byte order of the block codes
+and the short end marker were checked against real Blender 2.30-2.48 files.
 """
 import struct
 
@@ -22,8 +23,11 @@ STRUCTS = {
              ("int", "flags"), ("int", "nlines"), ("ListBase", "lines"),
              ("TextLine", "*curl"), ("TextLine", "*sell"), ("int", "curc"),
              ("int", "selc"), ("double", "mtime")],
+    "IpoDriver": [("void", "*ob"), ("short", "blocktype"), ("short", "adrcode"),
+                  ("short", "type"), ("short", "flag"), ("char", "name[128]")],
 }
 REGISTER = 1 << 4
+SHORT_END = b"ENDB" + bytes(4)      # how some old files end
 
 
 class LegacyBlend:
@@ -50,8 +54,8 @@ class LegacyBlend:
                 out += value.ljust(size, b"\0")
             elif field[0] == "*":
                 out += struct.pack(self.endian + ("Q" if self.pointer == 8 else "I"), value)
-            elif type_name == "int":
-                out += struct.pack(self.endian + "i", value)
+            elif type_name in ("int", "short"):
+                out += struct.pack(self.endian + type_name[0].replace("s", "h"), value)
             else:
                 out += bytes(size)
         return out
@@ -88,11 +92,13 @@ class LegacyBlend:
                 out += struct.pack(e + "hh", self.types.index(type_name), names.index(field))
         return out
 
-    def build(self):
+    def build(self, end=None):
         out = b"BLENDER" + (b"-" if self.pointer == 8 else b"_")
         out += (b"v" if self.endian == "<" else b"V") + str(self.version).encode()
         fmt = self.endian + ("4siQii" if self.pointer == 8 else "4siIii")
         for code, old, data, index in self.blocks + [(b"DNA1", 1, self._dna(), 0)]:
             data += bytes(-len(data) % 4)
+            if self.endian == ">" and code[2:] == b"\0\0":
+                code = code[2:] + code[:2]      # two-letter codes are swapped
             out += struct.pack(fmt, code, len(data), old, index, 1) + data
-        return out + struct.pack(fmt, b"ENDB", 0, 0, 0, 0)
+        return out + (struct.pack(fmt, b"ENDB", 0, 0, 0, 0) if end is None else end)

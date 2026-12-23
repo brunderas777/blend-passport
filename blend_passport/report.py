@@ -13,6 +13,10 @@ from .messages import Message, text as translate
 
 SENSITIVE = {"network", "programs", "startup", "secrets"}
 ORDER = ["none", "low", "medium", "high"]
+# When Python cannot parse a text, one of these lines tells code from plain notes.
+_CODE_LINE = re.compile(r"^[ \t]*(?:import[ \t]+[\w.]+(?:[ \t]*(?:$|[,;#\r])|[ \t]+as\b)"
+                        r"|from[ \t]+[\w.]+[ \t]+import\b"
+                        r"|def[ \t]+\w+[ \t]*\(|class[ \t]+\w+[ \t]*[(:])", re.M)
 
 
 @dataclass
@@ -38,13 +42,18 @@ def unreadable(message):
     return Passport("unreadable", problems=[message])
 
 
+def _looks_like_code(script):
+    return script.name.lower().endswith(".py") or bool(_CODE_LINE.search(script.body))
+
+
 def _script(script):
     result = analyze(script.body)
     kinds = {b.kind for b in result.behaviors}
     alone = script.auto_run or script.freestyle
     if kinds & SENSITIVE or "dynamic" in kinds and kinds & {"encoded", "unknown"}:
         level = "high" if alone else "medium"
-    elif "unknown" in kinds or alone and (kinds or not result.readable):
+    elif "unknown" in kinds or alone and (kinds or not result.readable) \
+            or not result.readable and _looks_like_code(script):
         level = "medium"
     else:
         level = "low"

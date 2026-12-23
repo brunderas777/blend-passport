@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from blend_passport import reader
-from tests.factory import REGISTER, LegacyBlend
+from tests.factory import REGISTER, SHORT_END, LegacyBlend
 
 SAMPLES = Path(__file__).parent / "samples"
 
@@ -86,6 +86,25 @@ class OldFormats(unittest.TestCase):
                     self.assertEqual(blend.texts[0].body, "import bpy\nprint(1)")
                     self.assertTrue(blend.texts[0].auto_run)
                     self.assertEqual(blend.problems, [])
+
+    def test_short_end_marker_is_a_complete_file(self):
+        data = LegacyBlend(4, ">").add_text("old.py", ["a = 1"]).build(end=SHORT_END)
+        self.assertEqual(reader.read_blend(data).problems, [])
+
+    def test_file_that_stops_inside_a_block_header_is_reported(self):
+        data = LegacyBlend(4, ">").add_text("old.py", ["a = 1"]).build(end=b"DATA" + bytes(4))
+        self.assertTrue(reader.read_blend(data).problems)
+
+    def test_python_driver_from_before_2_50_is_found(self):
+        for endian in "<>":
+            with self.subTest(endian=endian):
+                old = LegacyBlend(4, endian, 249)
+                for number, (kind, name) in enumerate([(1, b"__import__('os')"), (0, b"Bone")]):
+                    old.add(b"DATA", 5 + number, old.pack(
+                        "IpoDriver", {"type": kind, "name": name}), "IpoDriver")
+                blend = reader.read_blend(old.build())
+                self.assertEqual(blend.drivers, ["__import__('os')"])
+                self.assertEqual(blend.problems, [])
 
 
 class HiddenInside(unittest.TestCase):

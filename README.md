@@ -44,7 +44,7 @@ was not read.
   addresses in base64 with junk characters in front.
 - Steps that it cannot work out: it says so instead of staying silent.
 
-It reads files from Blender 2.7x to 5.3.
+It reads files from Blender 2.30 to 5.3.
 
 ## Tried on the tricks of a real campaign
 
@@ -68,7 +68,15 @@ reports, **not the malware itself**.
   malware.
 - It does not look for files built to exploit bugs in Blender itself.
 - It does not check add-on `.zip` files, OSL shaders or linked files.
-- Formats older than 5.3 are only tested with hand-built files.
+- Older formats were checked on 149 files from Blender's official demo
+  collection, saved by versions 2.30 to 5.2. None of them had a script with
+  "Register" turned on, so for older formats that part is only tested with
+  hand-built files.
+- It cannot read code that only works in Python 2, used before Blender 2.50. It
+  says so, and when it recognizes it as code it gives at least medium attention.
+- Blender 2.49 and earlier could also start scripts through "script links",
+  which it does not check: for those versions, do not rely on "Does not start on
+  its own".
 
 Keep "Auto Run Python Scripts" turned off in Blender's preferences, whatever
 the report says.

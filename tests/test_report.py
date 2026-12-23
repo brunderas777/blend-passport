@@ -45,6 +45,17 @@ class Levels(unittest.TestCase):
     def test_unreadable_script_that_starts_alone_is_medium(self):
         self.assertEqual(level_of(texts=[Text("a", 'print "x"', auto_run=True)]), "medium")
 
+    def test_code_that_cannot_be_read_is_never_low(self):
+        for code in ("import Blender\nprint 'x'", "from os import system\nsystem 'x'",
+                     "def run():\n\tprint 'x'", "class A:\n  exec 'x' in y", "import os; print 'x'"):
+            with self.subTest(code=code):
+                self.assertEqual(level_of(texts=[Text("a", code)]), "medium")
+        self.assertEqual(level_of(texts=[Text("tool.py", "print 'x'")]), "medium")
+
+    def test_plain_notes_stay_low(self):
+        notes = "Press P to start the game!\nimport the file first,\nfrom the File menu."
+        self.assertEqual(level_of(texts=[Text("README", notes)]), "low")
+
     def test_something_unknown_is_never_low(self):
         self.assertEqual(level_of(texts=[Text("a", "exec(x)")]), "medium")
 
