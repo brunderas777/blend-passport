@@ -41,6 +41,8 @@ TEXTS = {
     "dynamic": {"en": "runs code that is built on the spot", "it": "esegue codice costruito al momento"},
     "encoded": {"en": "has encoded parts that people cannot read",
                 "it": "contiene parti codificate, non leggibili a occhio"},
+    "unknown": {"en": "does something that I could not work out: a person should check it",
+                "it": "fa qualcosa che non riesco a ricostruire: va controllato a mano"},
     "startup": {"en": "can make itself start with the computer", "it": "può farsi riavviare insieme al computer"},
     "secrets": {"en": "looks for passwords, keys or other personal data",
                 "it": "cerca password, chiavi o altri dati personali"},
